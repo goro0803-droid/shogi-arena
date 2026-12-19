@@ -954,7 +954,7 @@ body[data-piece="two"] .piece .face span.two { font-size: calc(var(--cell) * 0.3
 .splitter { flex: none; height: 8px; margin: 2px 0; cursor: row-resize; border-radius: 4px; background: linear-gradient(transparent 3px, var(--panel-border) 3px, var(--panel-border) 5px, transparent 5px); }
 .splitter:hover { background: linear-gradient(transparent 2px, var(--accent) 2px, var(--accent) 6px, transparent 6px); }
 #tab-chart { height: 100%; padding: 6px 2px; }
-#tab-chart #graph { height: 100%; min-height: 80px; }
+#tab-chart #graph { height: 100%; min-height: 80px; cursor: pointer; }
 
 /* 通信対局 */
 .mode-grid { grid-template-columns: repeat(4, 1fr); }

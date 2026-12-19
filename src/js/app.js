@@ -225,7 +225,17 @@ const board = new BoardView(
     onWheel: dir => { if (G && !G.preview && (G.mode === 'analysis' || G.over)) gotoPly(G.cur + dir); },
   },
 );
-const graph = new EvalGraph($('#graph'), i => { if (G && (G.mode === 'analysis' || G.over)) gotoPly(i); });
+// グラフのクリック：何手目かを吹き出しで示す。局面を移すのは検討中と対局の後だけ（対局中は示すだけ）
+const graph = new EvalGraph($('#graph'), i => { if (G && (G.mode === 'analysis' || G.over)) gotoPly(i); }, graphLabel);
+
+/** グラフの吹き出しの文字（「42手目 ▲7六歩 +123」、0 手目は「開始局面」） */
+function graphLabel(i) {
+  if (!G) return '';
+  const ev = G.evals[i];
+  const sc = ev != null ? ` ${dispScore(ev, G.positions[i]?.side)}` : '';
+  const mv = i > 0 ? G.moves[i - 1] : null;
+  return `${i > 0 ? `${i}手目` : '開始局面'}${mv ? ` ${mv.ja}` : ''}${sc}`;
+}
 
 const curPos = () => G.positions[G.cur];
 const lastPos = () => G.positions[G.positions.length - 1];

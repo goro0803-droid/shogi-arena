@@ -15,19 +15,33 @@ export function formatScore(s) {
   return (s > 0 ? '+' : '') + s;
 }
 
+// クリックした手の吹き出しを出しておく時間（ミリ秒）
+const PICK_MS = 6000;
+
 export class EvalGraph {
-  constructor(canvas, onPick) {
+  /**
+   * onPick(i): グラフで i 手目をクリックしたとき（局面を移すかは呼ぶ側が決める）
+   * labelOf(i): 吹き出しに出す文字（例「42手目 ▲7六歩 +123」）
+   */
+  constructor(canvas, onPick, labelOf) {
     this.canvas = canvas;
     this.values = [];
     this.marks = [];
     this.cur = 0;
+    this.pick = null; // クリックで示している手（null なら出さない）
+    this.pickTimer = 0;
     this.onPick = onPick;
+    this.labelOf = labelOf;
     canvas.addEventListener('click', e => {
       if (!this.values.length) return;
       const r = canvas.getBoundingClientRect();
       const n = Math.max(this.values.length - 1, 1);
-      const i = Math.round(((e.clientX - r.left) / r.width) * n);
-      this.onPick?.(Math.max(0, Math.min(this.values.length - 1, i)));
+      const i = Math.max(0, Math.min(this.values.length - 1, Math.round(((e.clientX - r.left) / r.width) * n)));
+      this.pick = i;
+      clearTimeout(this.pickTimer);
+      this.pickTimer = setTimeout(() => { this.pick = null; this.draw(); }, PICK_MS);
+      this.onPick?.(i);
+      this.draw();
     });
     new ResizeObserver(() => this.draw()).observe(canvas);
   }
@@ -36,6 +50,8 @@ export class EvalGraph {
     this.values = values;
     this.cur = cur;
     this.marks = marks;
+    // 新しい対局などで手数が減ったら、示していた手の印は消す
+    if (this.pick != null && this.pick >= values.length) this.pick = null;
     this.draw();
   }
 
@@ -127,5 +143,48 @@ export class EvalGraph {
     g.lineTo(x, h);
     g.stroke();
     g.setLineDash([]);
+    g.globalAlpha = 1;
+    if (this.pick != null && pts[this.pick]) this.drawPick(g, pts[this.pick], w, h, css, accent);
+  }
+
+  /** クリックした手の縦線・点・吹き出し（「42手目 ▲7六歩 +123」） */
+  drawPick(g, [px, py], w, h, css, accent) {
+    const fg = css.getPropertyValue('--text').trim() || '#fff';
+    const bg = css.getPropertyValue('--bg').trim() || '#000';
+    const lx = Math.round(px) + 0.5;
+    g.strokeStyle = fg;
+    g.globalAlpha = 0.6;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(lx, 0);
+    g.lineTo(lx, h);
+    g.stroke();
+    g.globalAlpha = 1;
+    g.fillStyle = accent;
+    g.strokeStyle = bg;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(px, py, 4, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    const text = this.labelOf?.(this.pick) || `${this.pick}手目`;
+    g.font = `bold 12px ${css.fontFamily || 'sans-serif'}`;
+    g.textBaseline = 'middle';
+    const bw = Math.ceil(g.measureText(text).width) + 12, bh = 20;
+    const bx = Math.max(2, Math.min(w - bw - 2, px - bw / 2));
+    // 線の点を隠さないよう、点が下半分なら上端に、上半分なら下端に置く
+    const by = py > h / 2 ? 3 : h - bh - 3;
+    g.beginPath();
+    g.roundRect(bx, by, bw, bh, 5);
+    g.globalAlpha = 0.92;
+    g.fillStyle = bg;
+    g.fill();
+    g.globalAlpha = 1;
+    g.strokeStyle = accent;
+    g.lineWidth = 1;
+    g.stroke();
+    g.fillStyle = fg;
+    g.fillText(text, bx + 6, by + bh / 2 + 0.5);
   }
 }
