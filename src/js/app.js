@@ -145,16 +145,22 @@ async function ensureDefaultEngines() {
   for (const cur of paths) {
     const name = bundledName(cur);
     if (!name) continue;
+    const own = S.engines.find(e => e.path === cur);
     for (const e of S.engines) {
       if (bundledName(e.path) === name && e.path !== cur && !(await window.api.engineExists(e.path))) e.path = cur;
     }
-    const keep = S.engines.find(e => e.path === cur);
-    const dupIds = new Set(S.engines.filter(e => e.path === cur && e !== keep).map(e => e.id));
+    const same = S.engines.filter(e => e.path === cur);
+    const keep = same[0];
+    const dupIds = new Set(same.slice(1).map(e => e.id));
     if (dupIds.size) {
+      // エンジンの設定は、今の場所の登録のもの、なければいちばん新しい登録のものを残す
+      const src = own?.options ? own : same.filter(e => e.options).at(-1);
+      if (src) keep.options = src.options;
       S.engines = S.engines.filter(e => !dupIds.has(e.id));
       const fix = id => (dupIds.has(id) ? keep.id : id);
       S.analysisEngine = fix(S.analysisEngine);
       if (S.lastPlay) S.lastPlay.engine = fix(S.lastPlay.engine);
+      if (S.lastNet) S.lastNet.player = fix(S.lastNet.player);
       if (S.subEngines) S.subEngines = [...new Set(S.subEngines.map(fix))];
     }
   }
@@ -163,7 +169,10 @@ async function ensureDefaultEngines() {
     if (S.engines.some(e => e.path === p)) continue;
     let name = 'Sailfish';
     try { name = await probeEngineName(p); } catch { /* 起動できなくても登録だけする */ }
-    S.engines.push({ id: 'e' + Date.now() + Math.random().toString(36).slice(2, 6), name, path: p });
+    // 新しい版を別のフォルダに入れたときは、同じ同梱エンジンのいちばん新しい登録から設定（Threads・USI_Hash など）を引き継ぐ
+    const bundled = bundledName(p);
+    const prev = bundled ? S.engines.filter(e => bundledName(e.path) === bundled && e.options).at(-1) : null;
+    S.engines.push({ id: 'e' + Date.now() + Math.random().toString(36).slice(2, 6), name, path: p, ...(prev && { options: { ...prev.options } }) });
   }
   // アプリを更新したあとは、同梱エンジンの表示名（エンジンが名乗る名前）を取り直す
   // （同梱エンジンの版が上がっても、前の版の名前が残らないようにする）
